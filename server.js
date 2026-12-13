@@ -20,19 +20,22 @@ app.get('/proxy', async (req, res) => {
       }
     });
 
-    const contentType = response.headers.get('content-type');
+    const contentType = response.headers.get('content-type') || '';
     if (contentType) {
       res.setHeader('Content-Type', contentType);
     }
 
-    // iframeでの表示をブロックするヘッダー（X-Frame-Optionsなど）を送らないことで表示可能にする
+    // HTMLの場合は相対パス（CSS/JS/画像）が壊れないように <base> タグを挿入する
+    if (contentType.includes('text/html')) {
+      let html = await response.text();
+      const baseTag = `<base href="${targetUrl}">`;
+      if (html.includes('<head>')) {
+        html = html.replace('<head>', `<head>${baseTag}`);
+      } else {
+        html = baseTag + html;
+      }
+      return res.send(html);
+    }
+
     const buffer = await response.arrayBuffer();
     res.send(Buffer.from(buffer));
-
-  } catch (error) {
-    res.status(500).send('ページの取得に失敗しました: ' + error.message);
-  }
-});
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Proxy running on port ${PORT}`));
